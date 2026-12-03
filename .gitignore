@@ -22,3 +22,12 @@ Thumbs.db
 
 # Private credentials
 secrets.h
+
+# PlatformIO
+.pio/
+
+# Ortam değişkenleri
+.env
+
+# PlatformIO
+.pio/
