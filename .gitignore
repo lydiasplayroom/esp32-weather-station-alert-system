@@ -1,0 +1,24 @@
+
+# Build files
+build/
+*.elf
+*.hex
+*.bin
+*.o
+
+# Arduino IDE
+*.ino.eep
+*.ino.with_bootloader.bin
+
+# IDE settings
+.vscode/
+.idea/
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+
+# Private credentials
+secrets.h
