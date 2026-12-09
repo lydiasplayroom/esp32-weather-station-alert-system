@@ -335,3 +335,34 @@ footer {
         text-align: center;
     }
 }
+/* Chart Tooltip */
+.chart-tooltip {
+    position: absolute;
+    z-index: 10;
+
+    background-color: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    padding: 10px 14px;
+    font-size: 12px;
+
+    pointer-events: none;
+    white-space: nowrap;
+
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.chart-tooltip .tooltip-time {
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+}
+
+.chart-tooltip .tooltip-value {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.chart-tooltip[hidden] {
+    display: none;
+}
