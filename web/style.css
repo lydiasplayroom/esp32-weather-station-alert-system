@@ -1,19 +1,19 @@
 /* Design System */
 :root {
-    --bg-color: #0b1120;
-    --card-color: #172033;
-    --border-color: #334155;
+    --bg-color: #e9d8df;
+    --card-color: #f8edf1;
+    --border-color: #d5b8c5;
 
-    --text-primary: #f1f5f9;
-    --text-secondary: #94a3b8;
+    --text-primary: #513541;
+    --text-secondary: #795b69;
 
-    --accent-color: #818cf8;
-    --temperature-color: #fb923c;
-    --humidity-color: #38bdf8;
+    --accent-color: #b87b98;
+    --temperature-color: #b94d78;
+    --humidity-color: #80658f;
 
-    --success-color: #4ade80;
-    --danger-color: #f87171;
-    --warning-color: #fbbf24;
+    --success-color: #39755e;
+    --danger-color: #b84050;
+    --warning-color: #956a24;
 
     --border-radius: 16px;
 }
@@ -186,12 +186,12 @@ header p {
 /* Icon Colors */
 .temperature-card .card-icon {
     color: var(--temperature-color);
-    background-color: rgba(251, 146, 60, 0.1);
+    background-color: rgba(185, 77, 120, 0.12);
 }
 
 .humidity-card .card-icon {
     color: var(--humidity-color);
-    background-color: rgba(56, 189, 248, 0.1);
+    background-color: rgba(128, 101, 143, 0.12);
 }
 /* Chart Header Design */
 .chart-header {
@@ -365,4 +365,25 @@ footer {
 
 .chart-tooltip[hidden] {
     display: none;
+}
+/* Dusty Pink Theme Refinements */
+.card {
+    box-shadow: 0 4px 16px rgba(81, 53, 65, 0.06);
+}
+
+.dashboard-cards .card:hover {
+    box-shadow: 0 8px 24px rgba(81, 53, 65, 0.12);
+}
+
+.chart-tooltip {
+    background-color: var(--card-color);
+    box-shadow: 0 4px 12px rgba(81, 53, 65, 0.12);
+}
+
+.history-card th {
+    background-color: rgba(185, 77, 120, 0.05);
+}
+
+.history-card tbody tr:hover {
+    background-color: rgba(185, 77, 120, 0.04);
 }

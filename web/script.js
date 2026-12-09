@@ -19,11 +19,22 @@ const UPDATE_INTERVAL = 3000;
 const MAX_HISTORY = 20;
 const measurementHistory = [];
 // Chart Settings
+const themeColors = getComputedStyle(
+    document.documentElement
+);
+
 const CHART_COLORS = {
-    temperature: "#fb923c",
-    humidity: "#38bdf8",
-    grid: "#334155",
-    text: "#94a3b8"
+    temperature: themeColors
+        .getPropertyValue("--temperature-color").trim(),
+
+    humidity: themeColors
+        .getPropertyValue("--humidity-color").trim(),
+
+    grid: themeColors
+        .getPropertyValue("--border-color").trim(),
+
+    text: themeColors
+        .getPropertyValue("--text-secondary").trim()
 };
 
 const CHART_PADDING = {
