@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>ESP32 Weather Station</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header>
+        <h1>Weather Station</h1>
+        <p>Environmental Monitoring System</p>
+    </header>
+
+  <main>
+    <section class="dashboard-cards">
+
+        <!-- Temperature Card -->
+        <article class="card temperature-card">
+           <div class="card-header">
+    <div class="card-icon">
+        <svg viewBox="0 0 24 24">
+            <path d="M14 14.76V4a2 2 0 0 0-4 0v10.76
+                     a4 4 0 1 0 4 0Z"/>
+            <path d="M12 9v7"/>
+            <circle cx="12" cy="18" r="1"/>
+        </svg>
+    </div>
+    <h2>Temperature</h2>
+</div>
+            <p class="value" id="temperature">-- °C</p>
+            <p class="description">Current temperature</p>
+        </article>
+
+        <!-- Humidity Card -->
+        <article class="card humidity-card">
+            <div class="card-header">
+    <div class="card-icon">
+        <svg viewBox="0 0 24 24">
+            <path d="M12 2C9 7 5 11 5 15
+                     a7 7 0 0 0 14 0
+                     c0-4-4-8-7-13Z"/>
+            <path d="M8 15a4 4 0 0 0 4 4"/>
+        </svg>
+    </div>
+    <h2>Humidity</h2>
+</div>
+            <p class="value" id="humidity">-- %</p>
+            <p class="description">Relative humidity</p>
+        </article>
+
+        <!-- Alarm Card -->
+        <article class="card alarm-card">
+            <div class="card-header">
+    <div class="card-icon">
+        <svg viewBox="0 0 24 24">
+            <path d="M12 22s8-4 8-11V5l-8-3-8 3v6
+                     c0 7 8 11 8 11Z"/>
+            <path d="M12 8v4"/>
+            <path d="M12 16h.01"/>
+        </svg>
+    </div>
+    <h2>Alarm Status</h2>
+</div>
+            <p class="value" id="alarm-status">Unknown</p>
+            <p class="description">System alert status</p>
+        </article>
+
+        <!-- Wi-Fi Card -->
+        <article class="card wifi-card">
+           <div class="card-header">
+    <div class="card-icon">
+        <svg viewBox="0 0 24 24">
+            <path d="M2 8a16 16 0 0 1 20 0"/>
+            <path d="M5 12a11 11 0 0 1 14 0"/>
+            <path d="M8.5 16a5 5 0 0 1 7 0"/>
+            <circle cx="12" cy="20" r="1"/>
+        </svg>
+    </div>
+    <h2>Wi-Fi Connection</h2>
+</div>
+            <p class="value" id="wifi-status">Disconnected</p>
+            <p class="description">Network status</p>
+        </article>
+
+    </section>
+    <!-- Live Charts -->
+<section class="dashboard-charts">
+
+    <!-- Temperature Chart -->
+    <article class="card chart-card">
+        <div class="chart-header">
+            <h2>Temperature Trend</h2>
+            <p>Live temperature measurements</p>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="temperature-chart"></canvas>
+        </div>
+    </article>
+
+    <!-- Humidity Chart -->
+    <article class="card chart-card">
+        <div class="chart-header">
+            <h2>Humidity Trend</h2>
+            <p>Live humidity measurements</p>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="humidity-chart"></canvas>
+        </div>
+    </article>
+
+</section>
+<!-- Measurement History -->
+<section class="card history-card">
+
+    <div class="section-header">
+        <h2>Measurement History</h2>
+        <p>Recent environmental measurements</p>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Temperature</th>
+                    <th>Humidity</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+
+            <tbody id="measurement-history">
+                <tr>
+                    <td colspan="4">No measurements yet</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+</section>
+</main>
+
+   <footer>
+    <p>
+        Last updated:
+        <span id="last-updated">--:--:--</span>
+    </p>
+
+    <p>ESP32 Weather Station &amp; Alert System</p>
+</footer>
+
+</body>
+</html>
