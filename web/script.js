@@ -12,9 +12,14 @@ const humidityCanvas = document.getElementById("humidity-chart");
 
 // Initialization Test
 console.log("Weather Station Dashboard initialized.");
-// Simulation Settings
+// Data Source Settings
 const SIMULATION_MODE = true;
 const UPDATE_INTERVAL = 3000;
+const API_ENDPOINT = "/api/status";
+
+// Demo Alarm Thresholds
+const TEMP_THRESHOLD = 30.0;
+const HUMIDITY_THRESHOLD = 40.0;
 // Measurement History Settings
 const MAX_HISTORY = 20;
 const measurementHistory = [];
@@ -62,12 +67,27 @@ function generateMockData() {
         30, Math.min(85, currentHumidity)
     );
 
+    const temperature = Number(
+        currentTemperature.toFixed(1)
+    );
+
+    const humidity = Number(
+        currentHumidity.toFixed(1)
+    );
+
+    const alarmActive =
+        temperature > TEMP_THRESHOLD ||
+        humidity < HUMIDITY_THRESHOLD;
+
     return {
-        temperature: Number(currentTemperature.toFixed(1)),
-        humidity: Number(currentHumidity.toFixed(1)),
+        temperature: temperature,
+        humidity: humidity,
+        alarmActive: alarmActive,
+        wifiConnected: null,
         timestamp: new Date()
     };
-}// Update Dashboard Cards
+}
+// Update Dashboard Cards
 function updateDashboard(data) {
     temperatureElement.textContent =
         `${data.temperature.toFixed(1)} °C`;
@@ -75,27 +95,106 @@ function updateDashboard(data) {
     humidityElement.textContent =
         `${data.humidity.toFixed(1)} %`;
 
-    alarmElement.textContent = "Simulated";
-    wifiElement.textContent = "Demo Mode";
+    // Alarm Status
+    alarmElement.textContent =
+    data.alarmActive ? "⚠ Alarm Active" : "✓ Normal";
 
+    alarmElement.className =
+        data.alarmActive
+            ? "value status-danger"
+            : "value status-success";
+
+    // Wi-Fi Status
+    if (SIMULATION_MODE) {
+        wifiElement.textContent = "◉ Demo Mode";
+        wifiElement.className = "value status-warning";
+    } else {
+        wifiElement.textContent =
+            data.wifiConnected ? "✓ Connected" : "✕ Disconnected";
+
+        wifiElement.className =
+            data.wifiConnected
+                ? "value status-success"
+                : "value status-danger";
+    }
+
+    // Last Update
     lastUpdatedElement.textContent =
         data.timestamp.toLocaleTimeString("en-GB");
-}// Update Measurement Cycle
-function updateMeasurements() {
-    if (SIMULATION_MODE) {
-        const data = generateMockData();
+}
+// Fetch Real Sensor Data from ESP32
+async function fetchSensorData() {
+    const response = await fetch(API_ENDPOINT, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(2500)
+    });
+
+    if (!response.ok) {
+        throw new Error(`HTTP Error: ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    // Validate Sensor Data
+    if (
+        !Number.isFinite(data.temperature) ||
+        !Number.isFinite(data.humidity) ||
+        data.humidity < 0 ||
+        data.humidity > 100 ||
+        typeof data.alarmActive !== "boolean" ||
+        typeof data.wifiConnected !== "boolean"
+    ) {
+        throw new Error("Invalid sensor data");
+    }
+
+    return {
+        temperature: data.temperature,
+        humidity: data.humidity,
+        alarmActive: data.alarmActive,
+        wifiConnected: data.wifiConnected,
+        timestamp: new Date()
+    };
+}
+// Handle Connection Errors
+function handleConnectionError(error) {
+    console.error("Connection error:", error);
+
+    wifiElement.textContent = "✕ Connection Lost";
+    wifiElement.className = "value status-danger";
+
+    alarmElement.textContent = "? Unknown";
+    alarmElement.className = "value status-warning";
+
+    temperatureElement.textContent = "-- °C";
+    humidityElement.textContent = "-- %";
+}
+// Update Measurement Cycle
+let isUpdating = false;
+
+async function updateMeasurements() {
+    if (isUpdating) {
+        return;
+    }
+
+    isUpdating = true;
+
+    try {
+        const data = SIMULATION_MODE
+            ? generateMockData()
+            : await fetchSensorData();
 
         updateDashboard(data);
         addMeasurement(data);
         updateHistoryTable();
         updateCharts();
+
+    } catch (error) {
+        handleConnectionError(error);
+
+    } finally {
+        isUpdating = false;
     }
 }
-
-// Start Dashboard Updates
-updateMeasurements();
-
-setInterval(updateMeasurements, UPDATE_INTERVAL);
 // Store Measurement Data
 function addMeasurement(data) {
     measurementHistory.unshift(data);
@@ -112,7 +211,11 @@ function updateHistoryTable() {
                 <td>${data.timestamp.toLocaleTimeString("en-GB")}</td>
                 <td>${data.temperature.toFixed(1)} °C</td>
                 <td>${data.humidity.toFixed(1)} %</td>
-                <td>Simulated</td>
+                <td class="${data.alarmActive
+                    ? "status-danger"
+                    : "status-success"}">
+                    ${data.alarmActive ? "⚠ Alarm Active" : "✓ Normal"}
+                </td>
             </tr>
         `)
         .join("");
@@ -384,3 +487,6 @@ function initChartTooltip(canvas) {
 // Enable Chart Tooltips
 initChartTooltip(temperatureCanvas);
 initChartTooltip(humidityCanvas);
+// Start Dashboard Updates
+updateMeasurements();
+setInterval(updateMeasurements, UPDATE_INTERVAL);

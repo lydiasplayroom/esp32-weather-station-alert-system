@@ -387,3 +387,28 @@ footer {
 .history-card tbody tr:hover {
     background-color: rgba(185, 77, 120, 0.04);
 }
+/* Dynamic Status Colors */
+.dashboard-cards .value.status-success,
+.history-card .status-success {
+    color: var(--success-color);
+}
+
+.dashboard-cards .value.status-danger,
+.history-card .status-danger {
+    color: var(--danger-color);
+}
+
+.dashboard-cards .value.status-warning,
+.history-card .status-warning {
+    color: var(--warning-color);
+}
+/* Active Alarm Highlight */
+.alarm-card:has(.status-danger) {
+    border-color: var(--danger-color);
+    background-color: #f9e3e7;
+}
+
+.alarm-card:has(.status-danger) .card-icon {
+    color: var(--danger-color);
+    background-color: rgba(184, 64, 80, 0.12);
+}
