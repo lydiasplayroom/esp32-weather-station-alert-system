@@ -54,7 +54,7 @@ The project is organized into three main development modules:
 ## Technologies
 
 - ESP32
-- Arduino IDE
+- PlatformIO IDE with the Arduino framework
 - C/C++
 - HTML
 - CSS
