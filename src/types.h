@@ -1,10 +1,12 @@
 #pragma once
 
+// Latest DHT22 sample shared with the web and alarm modules.
 struct SensorData {
-    float temperature;  // Sıcaklık, °C
-    float humidity;     // Nem, %
+  float temperature = 0.0F;
+  float humidity = 0.0F;
+  bool valid = false;
 };
 
 struct AlarmStatus {
-    bool alarmActive;   // Alarm koşulu şu anda devam ediyor mu?
+  bool alarmActive = false;
 };
