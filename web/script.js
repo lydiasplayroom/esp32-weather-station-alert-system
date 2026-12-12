@@ -13,7 +13,7 @@ const humidityCanvas = document.getElementById("humidity-chart");
 // Initialization Test
 console.log("Weather Station Dashboard initialized.");
 // Data Source Settings
-const SIMULATION_MODE = true;
+const SIMULATION_MODE = false;
 const UPDATE_INTERVAL = 3000;
 const API_ENDPOINT = "/api/status";
 
