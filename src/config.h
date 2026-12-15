@@ -16,7 +16,8 @@ constexpr int8_t OLED_RESET_PIN = -1;
 
 constexpr uint32_t SENSOR_READ_INTERVAL_MS = 2500;
 constexpr uint32_t BUZZER_FREQUENCY_HZ = 2200;
-constexpr bool BUZZER_ACTIVE_HIGH = true;
+// The pictured buzzer module is marked "Low level trigger".
+constexpr bool BUZZER_ACTIVE_HIGH = false;
 
 // The assignment only says "buzzer" and does not show its type. Active
 // buzzers use a digital on/off output. For a passive buzzer, change the
