@@ -35,16 +35,18 @@ connected. A failed read is reported instead of being replaced by fake data.
 
 ## Pin plan to verify before wiring
 
-The assignment reference image labels DHT22 DATA as GPIO27 and OLED SDA as
-GPIO21. The other values below are configurable defaults, not confirmed facts
-about the physical parts:
+The written project brief recommends DHT DATA on GPIO4, OLED SDA/SCL on the
+ESP32 default I2C pins (usually GPIO21/GPIO22), and buzzer signal on GPIO5. A
+separate breadboard reference image labels DHT DATA as GPIO27. The written
+brief and that image conflict, so confirm which DHT pin your instructor expects
+before wiring. The code currently follows the written pin table.
 
 | Signal | Default | Confidence |
 |---|---:|---|
-| DHT22 DATA | GPIO27 | Labeled in the assignment image |
-| OLED SDA | GPIO21 | Labeled in the assignment image |
-| OLED SCL | GPIO22 | Proposed ESP32 I2C pin |
-| Buzzer signal | GPIO26 | Proposed free output pin |
+| DHT DATA | GPIO4 | Written project brief; breadboard image differs |
+| OLED SDA | GPIO21 | Default ESP32 I2C pin |
+| OLED SCL | GPIO22 | Default ESP32 I2C pin |
+| Buzzer signal | GPIO5 | Written project brief |
 | OLED I2C address | `0x3C` | Common default; may be `0x3D` |
 | OLED size | 128x64 | Common SSD1306 module size |
 
