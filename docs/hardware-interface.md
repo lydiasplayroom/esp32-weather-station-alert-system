@@ -35,25 +35,28 @@ connected. A failed read is reported instead of being replaced by fake data.
 
 ## Pin plan to verify before wiring
 
-The assignment reference image labels DHT22 DATA as GPIO27 and OLED SDA as
-GPIO21. The other values below are configurable defaults, not confirmed facts
-about the physical parts:
+The written project brief recommends DHT DATA on GPIO4, OLED SDA/SCL on the
+ESP32 default I2C pins (usually GPIO21/GPIO22), and buzzer signal on GPIO5. A
+separate breadboard reference image labels DHT DATA as GPIO27. The written
+brief and that image conflict, so confirm which DHT pin your instructor expects
+before wiring. The code currently follows the written pin table.
 
 | Signal | Default | Confidence |
 |---|---:|---|
-| DHT22 DATA | GPIO27 | Labeled in the assignment image |
-| OLED SDA | GPIO21 | Labeled in the assignment image |
-| OLED SCL | GPIO22 | Proposed ESP32 I2C pin |
-| Buzzer signal | GPIO26 | Proposed free output pin |
+| DHT DATA | GPIO4 | Written project brief; breadboard image differs |
+| OLED SDA | GPIO21 | Default ESP32 I2C pin |
+| OLED SCL | GPIO22 | Default ESP32 I2C pin |
+| Buzzer signal | GPIO5 | Written project brief |
 | OLED I2C address | `0x3C` | Common default; may be `0x3D` |
 | OLED size | 128x64 | Common SSD1306 module size |
 
-Change these settings in `src/config.h` after checking the ESP32 board and the
-labels/type of the actual sensor, display and buzzer. The assignment image does
-not show the buzzer or confirm its active/passive type. `src/config.h` selects
-an active buzzer by default; set `WEATHER_BUZZER_TYPE` to
-`WEATHER_BUZZER_TYPE_PASSIVE` for a passive buzzer. Passive mode uses the ESP32
-LEDC tone output.
+The photographed buzzer module is marked "Low level trigger", so
+`BUZZER_ACTIVE_HIGH` is `false` and the active alarm signal is driven LOW. The
+module's three-pin header order should still be confirmed from its pin labels
+before wiring. The photos do not clearly establish whether its buzzer element
+is active or passive. `src/config.h` selects active mode by default; set
+`WEATHER_BUZZER_TYPE` to `WEATHER_BUZZER_TYPE_PASSIVE` if it is a passive
+buzzer. Passive mode uses the ESP32 LEDC tone output.
 
 ## Integration points for the team
 
