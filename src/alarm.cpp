@@ -15,7 +15,11 @@
 const float TEMP_THRESHOLD = 30.0;
 const float HUMIDITY_THRESHOLD = 40.0;
 
-const unsigned long ALARM_COOLDOWN = 5UL * 60UL * 1000UL;
+const float TEMP_HYSTERESIS = 1.0;
+const float HUMIDITY_HYSTERESIS = 2.0;
+
+const unsigned long TELEGRAM_COOLDOWN = 5UL * 60UL * 1000UL;
+const unsigned long EMAIL_COOLDOWN = 5UL * 60UL * 1000UL;
 
 
 // ====================
@@ -23,7 +27,12 @@ const unsigned long ALARM_COOLDOWN = 5UL * 60UL * 1000UL;
 // ====================
 
 bool alarmActive = false;
-unsigned long lastAlarmTime = 0;
+
+bool tempAlarmActive = false;
+bool humidityAlarmActive = false;
+
+unsigned long lastTelegramTime = 0;
+unsigned long lastEmailTime = 0;
 
 
 // ====================
@@ -48,7 +57,12 @@ SMTPSession smtp;
 void alarmInit()
 {
     alarmActive = false;
-    lastAlarmTime = 0;
+
+    tempAlarmActive = false;
+    humidityAlarmActive = false;
+
+    lastTelegramTime = 0;
+    lastEmailTime = 0;
 
     // Telegram için SSL
     telegramClient.setInsecure();
@@ -61,7 +75,7 @@ void alarmInit()
 // Telegram Bildirimi
 // ====================
 
-void sendTelegramAlert(float temperature, float humidity)
+bool sendTelegramAlert(float temperature, float humidity)
 {
     String message = "⚠️ ALARM!\n\n";
     message += "Sıcaklık: ";
@@ -91,10 +105,12 @@ void sendTelegramAlert(float temperature, float humidity)
     if (result)
     {
         Serial.println("Telegram alert sent.");
+        return true;
     }
     else
     {
         Serial.println("Telegram alert failed.");
+        return false;
     }
 }
 
@@ -103,7 +119,7 @@ void sendTelegramAlert(float temperature, float humidity)
 // E-mail Bildirimi
 // ====================
 
-void sendEmailAlert(float temperature, float humidity)
+bool sendEmailAlert(float temperature, float humidity)
 {
     ESP_Mail_Session session;
     SMTP_Message message;
@@ -151,20 +167,24 @@ void sendEmailAlert(float temperature, float humidity)
     if (!smtp.connect(&session))
     {
         Serial.println("SMTP connection failed.");
-        return;
+        return false;
     }
 
     if (!MailClient.sendMail(&smtp, &message))
     {
         Serial.print("Email sending failed: ");
         Serial.println(smtp.errorReason());
+        smtp.closeSession();
+        return false;
     }
     else
     {
         Serial.println("Email alert sent.");
+        smtp.closeSession();
+        return true;
     }
 
-    smtp.closeSession();
+
 }
 
 
@@ -174,57 +194,125 @@ void sendEmailAlert(float temperature, float humidity)
 
 void checkAlarm(float temperature, float humidity)
 {
-    bool thresholdExceeded =
-        (temperature > TEMP_THRESHOLD) ||
-        (humidity < HUMIDITY_THRESHOLD);
+    // ====================
+    // Sıcaklık alarmını kontrol et
+    // ====================
 
-    // Alarm koşulu yoksa
-    if (!thresholdExceeded)
+    if (!tempAlarmActive && temperature > TEMP_THRESHOLD)
     {
-        if (alarmActive)
+        tempAlarmActive = true;
+    }
+    else if (tempAlarmActive &&
+             temperature < TEMP_THRESHOLD - TEMP_HYSTERESIS)
+    {
+        tempAlarmActive = false;
+    }
+
+
+    // ====================
+    // Nem alarmını kontrol et
+    // ====================
+
+    if (!humidityAlarmActive && humidity < HUMIDITY_THRESHOLD)
+    {
+        humidityAlarmActive = true;
+    }
+    else if (humidityAlarmActive &&
+             humidity > HUMIDITY_THRESHOLD + HUMIDITY_HYSTERESIS)
+    {
+        humidityAlarmActive = false;
+    }
+
+
+    // ====================
+    // Genel alarm durumunu belirle
+    // ====================
+
+    bool previousAlarmActive = alarmActive;
+
+    alarmActive = tempAlarmActive || humidityAlarmActive;
+
+
+    // ====================
+    // Yeni alarm olayı mı?
+    // ====================
+
+    bool newAlarmEvent =
+        !previousAlarmActive && alarmActive;
+
+
+    // ====================
+    // Alarm yeni başladı
+    // ====================
+
+    if (newAlarmEvent)
+    {
+        Serial.println("New alarm event.");
+
+        // Yeni alarm olayı başladığı için
+        // iki bildirim kanalının cooldown'unu sıfırla
+        lastTelegramTime = 0;
+        lastEmailTime = 0;
+
+        buzzerOn();
+    }
+
+
+    // ====================
+    // Alarm sona erdi
+    // ====================
+
+    if (previousAlarmActive && !alarmActive)
+    {
+        buzzerOff();
+
+        Serial.println("Alarm condition cleared.");
+    }
+
+
+    // ====================
+    // Alarm aktifse bildirimleri kontrol et
+    // ====================
+
+    if (alarmActive)
+    {
+        unsigned long currentTime = millis();
+
+
+        // ====================
+        // Telegram
+        // ====================
+
+        if (lastTelegramTime == 0 ||
+            currentTime - lastTelegramTime >= TELEGRAM_COOLDOWN)
         {
-            alarmActive = false;
+            bool telegramSuccess =
+                sendTelegramAlert(temperature, humidity);
 
-            // Buzzer kapat
-            buzzerOff();
-
-            Serial.println("Alarm condition cleared.");
+            if (telegramSuccess)
+            {
+                lastTelegramTime = currentTime;
+            }
         }
 
-        return;
-    }
 
-
-    // Alarm koşulu varsa
-    alarmActive = true;
-
-    // Buzzer açık
-    buzzerOn();
-
-
-    // Cooldown kontrolü
-    unsigned long currentTime = millis();
-
-    if (lastAlarmTime == 0 ||
-        currentTime - lastAlarmTime >= ALARM_COOLDOWN)
-    {
-        Serial.println("Alarm triggered.");
-
-        // Telegram
-        sendTelegramAlert(temperature, humidity);
-
+        // ====================
         // E-mail
-        sendEmailAlert(temperature, humidity);
+        // ====================
 
-        // Son bildirim zamanı
-        lastAlarmTime = currentTime;
+        if (lastEmailTime == 0 ||
+            currentTime - lastEmailTime >= EMAIL_COOLDOWN)
+        {
+            bool emailSuccess =
+                sendEmailAlert(temperature, humidity);
+
+            if (emailSuccess)
+            {
+                lastEmailTime = currentTime;
+            }
+        }
     }
 }
-
-
-// ====================
-// Alarm Durumu
-// ====================
 
 bool isAlarmActive()
 {
