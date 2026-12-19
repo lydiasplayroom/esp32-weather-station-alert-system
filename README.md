@@ -2,7 +2,7 @@
 
 An ESP32-based IoT weather monitoring and alert system featuring real-time environmental monitoring, a responsive web dashboard, and asynchronous remote notifications using FreeRTOS.
 
-Devlopers: @lydiasplayroom, @nehircimen, @mcankocak
+Developers: @lydiasplayroom, @nehircimen, @mcankocak
 
 ## Project Overview
 
