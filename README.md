@@ -2,6 +2,8 @@
 
 An ESP32-based IoT weather monitoring and alert system featuring real-time environmental monitoring, a responsive web dashboard, and asynchronous remote notifications using FreeRTOS.
 
+Devlopers: @lydiasplayroom, @nehircimen, @mcankocak
+
 ## Project Overview
 
 This project monitors environmental temperature and humidity using a DHT22 sensor connected to an ESP32 microcontroller.
