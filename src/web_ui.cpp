@@ -8,8 +8,13 @@
 #include <LittleFS.h>
 
 static WebServer server(80);
+static bool filesReady = false;
 
 static void serveFile(const char* path, const char* contentType) {
+    if (!filesReady) {
+        server.send(503, "text/plain", "Dashboard unavailable. Upload the LittleFS image.");
+        return;
+    }
     File file = LittleFS.open(path, "r");
 
     if (!file) {
@@ -23,6 +28,7 @@ static void serveFile(const char* path, const char* contentType) {
 static void handleApiStatus() {
     const SensorData data = hardwareGetSensorData();
 
+    server.sendHeader("Cache-Control", "no-store");
     if (!data.valid) {
         server.send(
             503,
@@ -46,15 +52,17 @@ static void handleApiStatus() {
     json += ",\"wifiConnected\":";
     json += (WiFi.status() == WL_CONNECTED ? "true" : "false");
 
+    json += ",\"sampleAgeMs\":";
+    json += String(static_cast<uint32_t>(millis() - data.sampledAtMs));
     json += "}";
 
     server.send(200, "application/json", json);
 }
 void initWebUI() {
 
-    if (!LittleFS.begin(false)) {
-        Serial.println("LittleFS initialization failed!");
-        return;
+    filesReady = LittleFS.begin(false);
+    if (!filesReady) {
+        Serial.println("LittleFS unavailable. Starting API only.");
     }
 
     server.on("/", HTTP_GET, []() {

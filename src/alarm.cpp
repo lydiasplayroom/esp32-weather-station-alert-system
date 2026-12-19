@@ -7,6 +7,9 @@
 #include <WiFiClientSecure.h>
 #include <UniversalTelegramBot.h>
 #include <ESP_Mail_Client.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+#include <freertos/queue.h>
 
 // ====================
 // Alarm Ayarları
@@ -18,8 +21,8 @@ const float HUMIDITY_THRESHOLD = 40.0;
 const float TEMP_HYSTERESIS = 1.0;
 const float HUMIDITY_HYSTERESIS = 2.0;
 
-const unsigned long TELEGRAM_COOLDOWN = 5UL * 60UL * 1000UL;
-const unsigned long EMAIL_COOLDOWN = 5UL * 60UL * 1000UL;
+const unsigned long TELEGRAM_COOLDOWN = 2UL * 60UL * 1000UL;
+const unsigned long EMAIL_COOLDOWN = 2UL * 60UL * 1000UL;
 
 
 // ====================
@@ -31,9 +34,23 @@ bool alarmActive = false;
 bool tempAlarmActive = false;
 bool humidityAlarmActive = false;
 
-unsigned long lastTelegramTime = 0;
-unsigned long lastEmailTime = 0;
+unsigned long lastNotificationTime = 0;
+bool notificationQueued = false;
 
+// Kuyrukta taşınacak alarm bilgileri
+struct NotificationData {
+    float temperature;
+    float humidity;
+};
+
+// FreeRTOS kuyruk ve görev tanımları
+QueueHandle_t notificationQueue = nullptr;
+TaskHandle_t notificationTaskHandle = nullptr;
+
+// Fonksiyonların ön tanımları
+bool sendTelegramAlert(float temperature, float humidity);
+bool sendEmailAlert(float temperature, float humidity);
+void notificationTask(void* parameter);
 
 // ====================
 // Telegram
@@ -48,6 +65,50 @@ UniversalTelegramBot telegramBot(TELEGRAM_BOT_TOKEN, telegramClient);
 // ====================
 
 SMTPSession smtp;
+void notificationTask(void* parameter)
+{
+    NotificationData data;
+
+    for (;;)
+    {
+        // Kuyruğa yeni veri gelene kadar bekle
+        if (xQueueReceive(
+                notificationQueue,
+                &data,
+                portMAX_DELAY) == pdTRUE)
+        {
+            if (WiFi.status() != WL_CONNECTED)
+            {
+                Serial.println(
+                    "Notification skipped: Wi-Fi unavailable."
+                );
+                continue;
+            }
+
+            Serial.println("Notification task started.");
+
+            // Telegram bildirimi
+            bool telegramSuccess = sendTelegramAlert(
+                data.temperature,
+                data.humidity
+            );
+
+            // E-posta bildirimi
+            bool emailSuccess = sendEmailAlert(
+                data.temperature,
+                data.humidity
+            );
+
+            Serial.printf(
+                "Notification results: Telegram=%s, Email=%s\n",
+                telegramSuccess ? "OK" : "FAILED",
+                emailSuccess ? "OK" : "FAILED"
+            );
+
+            Serial.println("Notification task completed.");
+        }
+    }
+}
 
 
 // ====================
@@ -57,16 +118,46 @@ SMTPSession smtp;
 void alarmInit()
 {
     alarmActive = false;
-
     tempAlarmActive = false;
     humidityAlarmActive = false;
 
-    lastTelegramTime = 0;
-    lastEmailTime = 0;
+    lastNotificationTime = 0;
+    notificationQueued = false;
 
-    // Telegram için SSL
     telegramClient.setInsecure();
 
+    // En fazla bir bekleyen bildirim tut
+    notificationQueue = xQueueCreate(
+        1,
+        sizeof(NotificationData)
+    );
+
+    if (notificationQueue == nullptr)
+    {
+        Serial.println("ERROR: Queue creation failed.");
+        return;
+    }
+
+    // Bildirim görevini oluştur
+    BaseType_t result = xTaskCreate(
+        notificationTask,
+        "NotificationTask",
+        16384,
+        nullptr,
+        1,
+        &notificationTaskHandle
+    );
+
+    if (result != pdPASS)
+    {
+        Serial.println("ERROR: Task creation failed.");
+
+        vQueueDelete(notificationQueue);
+        notificationQueue = nullptr;
+        return;
+    }
+
+    Serial.println("Notification task created.");
     Serial.println("Alarm module initialized.");
 }
 
@@ -194,10 +285,7 @@ bool sendEmailAlert(float temperature, float humidity)
 
 void checkAlarm(float temperature, float humidity)
 {
-    // ====================
-    // Sıcaklık alarmını kontrol et
-    // ====================
-
+    // Sıcaklık histerezis kontrolü
     if (!tempAlarmActive && temperature > TEMP_THRESHOLD)
     {
         tempAlarmActive = true;
@@ -208,11 +296,7 @@ void checkAlarm(float temperature, float humidity)
         tempAlarmActive = false;
     }
 
-
-    // ====================
-    // Nem alarmını kontrol et
-    // ====================
-
+    // Nem histerezis kontrolü
     if (!humidityAlarmActive && humidity < HUMIDITY_THRESHOLD)
     {
         humidityAlarmActive = true;
@@ -223,45 +307,24 @@ void checkAlarm(float temperature, float humidity)
         humidityAlarmActive = false;
     }
 
-
-    // ====================
-    // Genel alarm durumunu belirle
-    // ====================
-
     bool previousAlarmActive = alarmActive;
 
     alarmActive = tempAlarmActive || humidityAlarmActive;
 
-
-    // ====================
-    // Yeni alarm olayı mı?
-    // ====================
-
     bool newAlarmEvent =
         !previousAlarmActive && alarmActive;
 
-
-    // ====================
-    // Alarm yeni başladı
-    // ====================
-
+    // Yeni alarm başladı
     if (newAlarmEvent)
     {
         Serial.println("New alarm event.");
 
-        // Yeni alarm olayı başladığı için
-        // iki bildirim kanalının cooldown'unu sıfırla
-        lastTelegramTime = 0;
-        lastEmailTime = 0;
+        notificationQueued = false;
 
         buzzerOn();
     }
 
-
-    // ====================
     // Alarm sona erdi
-    // ====================
-
     if (previousAlarmActive && !alarmActive)
     {
         buzzerOff();
@@ -269,50 +332,41 @@ void checkAlarm(float temperature, float humidity)
         Serial.println("Alarm condition cleared.");
     }
 
-
-    // ====================
-    // Alarm aktifse bildirimleri kontrol et
-    // ====================
-
-    if (alarmActive)
+    // Alarm aktif değilse bildirim gönderme
+    if (!alarmActive)
     {
-        unsigned long currentTime = millis();
+        return;
+    }
 
+    // Kuyruk oluşturulamadıysa veya Wi-Fi yoksa bekle
+    if (notificationQueue == nullptr ||
+        WiFi.status() != WL_CONNECTED)
+    {
+        return;
+    }
 
-        // ====================
-        // Telegram
-        // ====================
+    unsigned long currentTime = millis();
 
-        if (lastTelegramTime == 0 ||
-            currentTime - lastTelegramTime >= TELEGRAM_COOLDOWN)
+    // Bildirim zamanı geldi mi?
+    if (!notificationQueued ||
+        currentTime - lastNotificationTime >= TELEGRAM_COOLDOWN)
+    {
+        NotificationData data;
+
+        data.temperature = temperature;
+        data.humidity = humidity;
+
+        // Kuyruğa ekle, ana döngüyü bekletme
+        if (xQueueSend(notificationQueue, &data, 0) == pdTRUE)
         {
-            bool telegramSuccess =
-                sendTelegramAlert(temperature, humidity);
+            lastNotificationTime = currentTime;
+            notificationQueued = true;
 
-            if (telegramSuccess)
-            {
-                lastTelegramTime = currentTime;
-            }
-        }
-
-
-        // ====================
-        // E-mail
-        // ====================
-
-        if (lastEmailTime == 0 ||
-            currentTime - lastEmailTime >= EMAIL_COOLDOWN)
-        {
-            bool emailSuccess =
-                sendEmailAlert(temperature, humidity);
-
-            if (emailSuccess)
-            {
-                lastEmailTime = currentTime;
-            }
+            Serial.println("Alarm notification queued.");
         }
     }
 }
+    
 
 bool isAlarmActive()
 {

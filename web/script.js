@@ -2,6 +2,7 @@
 const temperatureElement = document.getElementById("temperature");
 const humidityElement = document.getElementById("humidity");
 const alarmElement = document.getElementById("alarm-status");
+const warning = document.getElementById("data-warning");
 const wifiElement = document.getElementById("wifi-status");
 
 const historyElement = document.getElementById("measurement-history");
@@ -122,75 +123,116 @@ function updateDashboard(data) {
     lastUpdatedElement.textContent =
         data.timestamp.toLocaleTimeString("en-GB");
 }
-// Fetch Real Sensor Data from ESP32
-async function fetchSensorData() {
-    const response = await fetch(API_ENDPOINT, {
-        cache: "no-store",
-        signal: AbortSignal.timeout(2500)
-    });
+const REQUEST_TIMEOUT_MS = 6000;
+const CONNECTION_LOST_AFTER = 3;
+let failedRequests = 0;
+let isUpdating = false;
+let dataWarning = "";
+const renderErrors = new Set();
 
-    if (!response.ok) {
-        throw new Error(`HTTP Error: ${response.status}`);
-    }
-
-    const data = await response.json();
-
-    // Validate Sensor Data
-    if (
-        !Number.isFinite(data.temperature) ||
-        !Number.isFinite(data.humidity) ||
-        data.humidity < 0 ||
-        data.humidity > 100 ||
-        typeof data.alarmActive !== "boolean" ||
-        typeof data.wifiConnected !== "boolean"
-    ) {
-        throw new Error("Invalid sensor data");
-    }
-
-    return {
-        temperature: data.temperature,
-        humidity: data.humidity,
-        alarmActive: data.alarmActive,
-        wifiConnected: data.wifiConnected,
-        timestamp: new Date()
-    };
+function showWarnings() {
+    const uiWarning = renderErrors.size
+        ? "Display error: " + [...renderErrors].join(", ") + "."
+        : "";
+    warning.textContent = [dataWarning, uiWarning].filter(Boolean).join(" ");
+    warning.hidden = !warning.textContent;
 }
-// Handle Connection Errors
-function handleConnectionError(error) {
-    console.error("Connection error:", error);
 
-    wifiElement.textContent = "✕ Connection Lost";
-    wifiElement.className = "value status-danger";
+function renderPart(name, draw) {
+    try {
+        draw();
+        renderErrors.delete(name);
+    } catch (error) {
+        renderErrors.add(name);
+        console.error(name, error);
+    }
+    showWarnings();
+}
 
+async function fetchSensorData() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    let response;
+    let data;
+    try {
+        response = await fetch(API_ENDPOINT, {
+            cache: "no-store",
+            signal: controller.signal
+        });
+        if (!response.ok && response.status !== 503) {
+            return { error: "http", status: response.status };
+        }
+        data = await response.json();
+    } catch (error) {
+        if (controller.signal.aborted) return { error: "timeout" };
+        if (response && !response.ok) return { error: "http", status: response.status };
+        if (error.name === "SyntaxError") return { error: "invalid" };
+        if (error.name === "TypeError") return { error: "network" };
+        throw error;
+    } finally {
+        clearTimeout(timer);
+    }
+    if (!response.ok) {
+        return data?.error === "Sensor data unavailable"
+            ? { error: "sensor" }
+            : { error: "http", status: response.status };
+    }
+    if (!Number.isFinite(data?.temperature) || !Number.isFinite(data.humidity) ||
+        data.humidity < 0 || data.humidity > 100 ||
+        typeof data.alarmActive !== "boolean" || typeof data.wifiConnected !== "boolean") {
+        return { error: "invalid" };
+    }
+    const age = Number.isFinite(data.sampleAgeMs) && data.sampleAgeMs >= 0
+        ? data.sampleAgeMs : 0;
+    return { data: { ...data, timestamp: new Date(Date.now() - age) } };
+}
+
+function reportFailure({ error, status }) {
+    const unreachable = error === "timeout" || error === "network";
+    failedRequests = unreachable ? failedRequests + 1 : 0;
+    const lost = failedRequests >= CONNECTION_LOST_AFTER;
+    const messages = {
+        timeout: "API response delayed.",
+        network: "Network request failed.",
+        sensor: "Sensor unavailable. Check the DHT22 connection.",
+        http: "HTTP error " + status + ".",
+        invalid: "Invalid station data."
+    };
+    // Keep the last values and timestamp, but never present a stale alarm as normal.
+    const stale = measurementHistory.length
+        ? "Last readings are out of date." : "No readings yet.";
+    dataWarning = messages[error] + " " + stale + " Retrying automatically.";
+    wifiElement.textContent = lost ? "✕ Connection Lost" :
+        unreachable ? "? Unknown" : "✓ Connected";
+    wifiElement.className = "value " + (lost ? "status-danger" :
+        unreachable ? "status-warning" : "status-success");
     alarmElement.textContent = "? Unknown";
     alarmElement.className = "value status-warning";
-
-    temperatureElement.textContent = "-- °C";
-    humidityElement.textContent = "-- %";
 }
-// Update Measurement Cycle
-let isUpdating = false;
 
 async function updateMeasurements() {
-    if (isUpdating) {
-        return;
-    }
-
+    if (isUpdating) return;
     isUpdating = true;
-
     try {
-        const data = SIMULATION_MODE
-            ? generateMockData()
-            : await fetchSensorData();
+        const result = SIMULATION_MODE
+            ? { data: generateMockData() } : await fetchSensorData();
+        renderErrors.delete("dashboard");
+        if (result.error) {
+            renderPart("status", () => reportFailure(result));
+            return;
+        }
 
-        updateDashboard(data);
+        failedRequests = 0;
+        dataWarning = "";
+        const data = result.data;
+        renderPart("status", () => updateDashboard(data));
         addMeasurement(data);
-        updateHistoryTable();
-        updateCharts();
-
+        renderPart("history table", updateHistoryTable);
+        renderPart("charts", updateCharts);
     } catch (error) {
-        handleConnectionError(error);
-
+        renderErrors.add("dashboard");
+        console.error("Dashboard error", error);
+        showWarnings();
     } finally {
         isUpdating = false;
     }
@@ -411,7 +453,7 @@ function updateCharts() {
     );
 }
 // Redraw Charts on Window Resize
-window.addEventListener("resize", updateCharts);
+window.addEventListener("resize", () => renderPart("charts", updateCharts));
 // Initialize Chart Tooltip
 function initChartTooltip(canvas) {
     const container = canvas.parentElement;
@@ -485,8 +527,8 @@ function initChartTooltip(canvas) {
     });
 }
 // Enable Chart Tooltips
-initChartTooltip(temperatureCanvas);
-initChartTooltip(humidityCanvas);
+renderPart("temperature tooltip", () => initChartTooltip(temperatureCanvas));
+renderPart("humidity tooltip", () => initChartTooltip(humidityCanvas));
 // Start Dashboard Updates
 updateMeasurements();
 setInterval(updateMeasurements, UPDATE_INTERVAL);

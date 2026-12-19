@@ -109,6 +109,7 @@ bool hardwareUpdate() {
   } else {
     latestSensorData.temperature = temperature;
     latestSensorData.humidity = humidity;
+    latestSensorData.sampledAtMs = now;
     latestSensorData.valid = true;
   }
 
