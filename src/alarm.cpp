@@ -21,8 +21,8 @@ const float HUMIDITY_THRESHOLD = 40.0;
 const float TEMP_HYSTERESIS = 1.0;
 const float HUMIDITY_HYSTERESIS = 2.0;
 
-const unsigned long TELEGRAM_COOLDOWN = 2UL * 60UL * 1000UL;
-const unsigned long EMAIL_COOLDOWN = 2UL * 60UL * 1000UL;
+const unsigned long TELEGRAM_COOLDOWN = 5UL * 60UL * 1000UL;
+const unsigned long EMAIL_COOLDOWN = 5UL * 60UL * 1000UL;
 
 
 // ====================
